@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Generator AI | Buat & Simpan Riwayat</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Script untuk Google reCAPTCHA -->
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .aspect-landscape { aspect-ratio: 16 / 9; }
+        .aspect-portrait { aspect-ratio: 9 / 16; }
+        #errorText { white-space: pre-wrap; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 min-h-screen p-4 sm:p-6 md:p-8">
+
+    <div class="w-full max-w-7xl mx-auto lg:grid lg:grid-cols-12 lg:gap-8">
+        <main class="lg:col-span-8 xl:col-span-9">
+            <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-8">
+                <div class="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+                    <div class="space-y-6">
+                        <div class="text-center md:text-left">
+                            <h1 class="text-3xl lg:text-4xl font-bold text-gray-900 dark:text-white">Generator Video AI</h1>
+                            <p class="text-gray-600 dark:text-gray-400 mt-2">Dijalankan dengan aman menggunakan Netlify Functions.</p>
+                        </div>
+                        <div class="space-y-4">
+                             <div>
+                                <label for="prompt" class="block font-medium text-gray-700 dark:text-gray-300 mb-2">Deskripsi Video (Prompt)</label>
+                                <textarea id="prompt" rows="4" class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Contoh: seekor panda programmer sedang coding di laptop bambu"></textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="model-select" class="block font-medium text-gray-700 dark:text-gray-300 mb-2">Pilih Model</label>
+                                    <select id="model-select" class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                                        <option value="models/veo-3.0-generate-preview" selected>Veo 3</option>
+                                        <option value="models/veo-2.0-generate-001">Veo 2</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="aspect-ratio-select" class="block font-medium text-gray-700 dark:text-gray-300 mb-2">Aspect Ratio</label>
+                                    <select id="aspect-ratio-select" class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                                        <option value="landscape" selected>16:9 Landscape</option>
+                                        <option value="portrait">9:16 Portrait</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <!-- Elemen untuk widget reCAPTCHA -->
+                            <div id="recaptcha-container" class="flex justify-center md:justify-start">
+                                <div class="g-recaptcha" data-sitekey="6Ld1C8grAAAAADeHrkYYeydH1awkklVbsHWpLDqE"></div>
+                            </div>
+                        </div>
+                        <button id="generateBtn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition-colors duration-300">
+                            Hasilkan Video
+                        </button>
+                    </div>
+                    <div id="video-result" class="space-y-4 flex flex-col items-center justify-center h-full">
+                        <div id="video-container" class="w-full max-w-[320px] aspect-landscape p-2 rounded-lg flex items-center justify-center bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 transition-all duration-300">
+                             <div id="placeholder" class="text-center text-gray-500 dark:text-gray-400">
+                                <svg class="mx-auto h-12 w-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9A2.25 2.25 0 0 0 13.5 5.25h-9A2.25 2.25 0 0 0 2.25 7.5v9A2.25 2.25 0 0 0 4.5 18.75Z" /></svg>
+                                <p class="mt-2 font-semibold">Video Anda akan muncul di sini</p>
+                            </div>
+                            <video id="videoPlayer" class="w-full h-full rounded-md hidden" controls></video>
+                        </div>
+                        <div id="loader-area" class="text-center h-24">
+                            <div id="loader" class="hidden"></div>
+                            <p id="statusText" class="text-sm text-gray-500 dark:text-gray-400"></p>
+                            <p id="errorText" class="text-sm text-red-600 dark:text-red-400"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ... Sisa HTML (Riwayat & Iklan) tetap sama ... -->
+            <div id="history-section" class="mt-8 bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 md:p-8">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Riwayat</h2>
+                    <button id="clear-history-btn" class="hidden text-sm font-medium text-red-500 hover:text-red-700 dark:hover:text-red-400">Hapus Semua</button>
+                </div>
+                <div id="history-grid" class="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                    <p id="history-placeholder" class="text-gray-500 dark:text-gray-400 col-span-full text-center py-10">Belum ada riwayat. Hasilkan video pertama Anda!</p>
+                </div>
+            </div>
+        </main>
+        <aside class="hidden lg:block lg:col-span-4 xl:col-span-3">
+             <div class="sticky top-8 space-y-8">
+                <div class="bg-gray-200 dark:bg-gray-700 rounded-lg w-full min-h-[600px] flex items-center justify-center text-gray-500 dark:text-gray-400"><p>Area Iklan</p></div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+    // --- ELEMEN DOM ---
+    const promptInput = document.getElementById('prompt');
+    // ... elemen lainnya ...
+    
+    // --- FUNGSI UTAMA ---
+    async function handleGenerateClick() {
+        const prompt = promptInput.value.trim();
+        const model = modelSelect.value;
+        const aspectRatio = aspectRatioSelect.value;
+        const recaptchaToken = grecaptcha.getResponse(); // Ambil token reCAPTCHA
+
+        if (!prompt) {
+            return showError("Prompt tidak boleh kosong.");
+        }
+        if (!recaptchaToken) {
+            return showError("Harap verifikasi bahwa Anda bukan robot.");
+        }
+        
+        resetUIState();
+        setLoadingState(true, 'Mengirim permintaan ke server...');
+        try {
+            const response = await fetch('/.netlify/functions/generate-video', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ prompt, model, aspectRatio, recaptchaToken }) // Kirim token ke backend
+            });
+
+            const responseData = await response.json();
+            if (!response.ok) {
+                throw new Error(responseData.error || 'Gagal memulai proses.');
+            }
+            
+            const operationName = responseData.name;
+            if (!operationName) throw new Error('Respons server tidak valid.');
+
+            setLoadingState(true, 'Video sedang diproses... Ini bisa butuh beberapa menit.');
+            pollForResult(operationName, prompt, aspectRatio);
+
+        } catch (error) {
+            console.error(error);
+            showError(error.message);
+            setLoadingState(false);
+            grecaptcha.reset(); // Reset reCAPTCHA jika gagal
+        }
+    }
+
+    // --- FUNGSI POLLING ---
+    function pollForResult(operationName, prompt, aspectRatio) {
+        if (pollingInterval) clearInterval(pollingInterval);
+        
+        pollingInterval = setInterval(async () => {
+            try {
+                const pollResponse = await fetch(`/.netlify/functions/poll-video?operationName=${operationName}`);
+                const pollData = await pollResponse.json();
+
+                if (pollData.done) {
+                    clearInterval(pollingInterval);
+                    if (pollData.error) {
+                        showError(pollData.error.message);
+                    } else if (pollData.response?.videos?.[0]?.uri) {
+                        const videoUri = pollData.response.videos[0].uri;
+                        displayVideo(videoUri, prompt, aspectRatio);
+                    } else {
+                        showError("Proses selesai tetapi video tidak ditemukan.");
+                    }
+                    setLoadingState(false);
+                    grecaptcha.reset(); // Reset reCAPTCHA setelah selesai
+                }
+            } catch (error) {
+                clearInterval(pollingInterval);
+                showError("Gagal memeriksa status video: " + error.message);
+                setLoadingState(false);
+                grecaptcha.reset();
+            }
+        }, 5000);
+    }
+
+    // Sisa kode JavaScript (manajemen riwayat & fungsi bantuan) tetap sama
+    // ...
+    const modelSelect = document.getElementById('model-select');
+    const aspectRatioSelect = document.getElementById('aspect-ratio-select');
+    const generateBtn = document.getElementById('generateBtn');
+    const loader = document.getElementById('loader');
+    const statusText = document.getElementById('statusText');
+    const errorText = document.getElementById('errorText');
+    const videoContainer = document.getElementById('video-container');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const placeholder = document.getElementById('placeholder');
+    const historyGrid = document.getElementById('history-grid');
+    const historyPlaceholder = document.getElementById('history-placeholder');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    
+    let pollingInterval;
+    let videoHistory = [];
+
+    const saveHistory = () => localStorage.setItem('videoHistory', JSON.stringify(videoHistory));
+    
+    const loadHistory = () => {
+        const saved = localStorage.getItem('videoHistory');
+        if (saved) {
+            videoHistory = JSON.parse(saved);
+            renderHistory();
+        }
+    };
+    
+    const addToHistory = async (prompt, videoUrl, aspectRatio) => {
+        try {
+            const thumbnailUrl = ''; 
+            
+            videoHistory.unshift({ id: Date.now(), prompt, videoUrl, thumbnailUrl, aspectRatio });
+            if (videoHistory.length > 11) videoHistory.pop();
+            saveHistory();
+            renderHistory();
+        } catch (error) {
+            console.error("Gagal menyimpan riwayat:", error);
+        }
+    };
+
+    const renderHistory = () => {
+        historyGrid.innerHTML = '';
+        if (videoHistory.length === 0) {
+            historyPlaceholder.classList.remove('hidden');
+            clearHistoryBtn.classList.add('hidden');
+            historyGrid.appendChild(historyPlaceholder);
+        } else {
+            historyPlaceholder.classList.add('hidden');
+            clearHistoryBtn.classList.remove('hidden');
+            videoHistory.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-gray-50 dark:bg-gray-700 rounded-lg flex flex-col overflow-hidden shadow-sm';
+                card.innerHTML = `
+                    <div class="relative group cursor-pointer bg-gray-200 dark:bg-gray-600" onclick="playFromHistory('${item.videoUrl}', '${item.aspectRatio}')">
+                        <div class="w-full h-40 flex items-center justify-center">
+                             <svg class="w-12 h-12 text-gray-400 dark:text-gray-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                        </div>
+                    </div>
+                    <div class="p-4 flex-grow flex flex-col">
+                        <p class="text-sm text-gray-700 dark:text-gray-300 break-words flex-grow mb-3 h-16 overflow-hidden">${item.prompt}</p>
+                        <div class="grid grid-cols-2 gap-2 mt-auto">
+                            <button onclick="copyPrompt('${item.id}')" class="text-xs bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 text-gray-800 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg">Salin Prompt</button>
+                            <button onclick="deleteHistoryItem('${item.id}')" class="text-xs bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-2 rounded-lg">Hapus</button>
+                        </div>
+                    </div>`;
+                historyGrid.appendChild(card);
+            });
+        }
+    };
+    
+    window.clearHistory = () => { if (confirm("Yakin ingin menghapus semua riwayat?")) { videoHistory = []; saveHistory(); renderHistory(); } };
+    window.deleteHistoryItem = (id) => { videoHistory = videoHistory.filter(item => item.id != id); saveHistory(); renderHistory(); };
+    window.copyPrompt = (id) => { const item = videoHistory.find(h => h.id == id); if (item) navigator.clipboard.writeText(item.prompt).catch(err => console.error(err)); };
+    window.playFromHistory = (videoUrl, aspectRatio) => {
+        updatePlayerAspectRatio(aspectRatio);
+        placeholder.classList.add('hidden');
+        videoPlayer.src = videoUrl;
+        videoPlayer.classList.remove('hidden');
+        videoPlayer.play();
+        videoContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    function updatePlayerAspectRatio(aspectRatio) {
+        videoContainer.classList.remove('aspect-landscape', 'aspect-portrait');
+        videoContainer.classList.add(aspectRatio === 'portrait' ? 'aspect-portrait' : 'aspect-landscape');
+        videoContainer.style.maxWidth = aspectRatio === 'portrait' ? '240px' : '320px';
+    }
+    function setLoadingState(isLoading, message = '') {
+        generateBtn.disabled = isLoading;
+        loader.classList.toggle('hidden', !isLoading);
+        statusText.textContent = message;
+    }
+    function resetUIState() {
+        if (pollingInterval) clearInterval(pollingInterval);
+        videoPlayer.classList.add('hidden');
+        videoPlayer.src = '';
+        placeholder.classList.remove('hidden');
+        errorText.textContent = '';
+        statusText.textContent = '';
+    }
+    function showError(message) {
+        errorText.textContent = `Error: ${message}`;
+    }
+    function displayVideo(videoUrl, prompt, aspectRatio) {
+        setLoadingState(false, 'Video berhasil dibuat!');
+        placeholder.classList.add('hidden');
+        videoPlayer.src = videoUrl;
+        videoPlayer.classList.remove('hidden');
+        videoPlayer.play();
+        addToHistory(prompt, videoUrl, aspectRatio);
+    }
+    
+    generateBtn.addEventListener('click', handleGenerateClick);
+    clearHistoryBtn.addEventListener('click', window.clearHistory);
+    aspectRatioSelect.addEventListener('change', (e) => updatePlayerAspectRatio(e.target.value));
+    document.addEventListener('DOMContentLoaded', loadHistory);
+    </script>
+</body>
+</html>
+

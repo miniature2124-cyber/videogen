@@ -1,0 +1,4 @@
+# File ini memberitahu Netlify di mana menemukan functions kita.
+[functions]
+  directory = "netlify/functions/"
+
